@@ -45,7 +45,7 @@
       apt:
         name: [apt-transport-https,ca-certificates,curl,gnupg,lsb-release]
         update_cache: yes
-    #TODO
+
     - name: add docker apt key
       apt_key: 
         url: https://download.docker.com/linux/ubuntu/gpg
@@ -81,6 +81,22 @@
         name: prometheus-node-exporter
         state: present
 
+    - name: create monitoring dir
+      file:
+        path: /opt/monitoring
+        state: directory
+        mode: '0755'
+
+    - name: copy monitoring config
+      copy:
+        src: monitoring_conf/
+        dest: /opt/monitoring/ 
+
+    - name: dep monitoring
+      community.docker.docker_compose_v2:
+        project_src: /opt/monitoring 
+        state: present
+        
 
   handlers:
   - name: restart docker
