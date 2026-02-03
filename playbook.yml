@@ -1,0 +1,90 @@
+--- 
+- name: infrastructure deployment
+  hosts: webservers
+  become: yes
+
+  tasks:
+    - name: create group developers
+      group:
+        name: developers
+        gid: 1001
+        state: present
+      
+    - name: create group admins
+      group:
+        name: admins
+        gid: 1002
+        state: present
+    
+    - name: create docker group 
+      group:
+        name: docker
+        state: present
+
+    - name: configure none sudo pass 
+      copy:
+        content: "%admins ALL=(ALL) NOPASSWD:ALL"
+        dest: /etc/sudoers.d/admins
+        mode: '0440'
+
+    - name: create admin1 user
+      user:
+        name: admin1
+        groups: admins,docker
+        shell: /bin/bash
+        append: yes
+
+    - name: create developer1 user
+      user:
+        name: developer1
+        groups: admins,docker
+        shell: /bin/bash
+        append: yes
+
+    - name: install docker depend
+      apt:
+        name: [apt-transport-https,ca-certificates,curl,gnupg,lsb-release]
+        update_cache: yes
+    #TODO
+    - name: add docker apt key
+      apt_key: 
+        url: https://download.docker.com/linux/ubuntu/gpg
+        state: present
+
+    - name: add docker repo
+      apt_repository:
+        repo: "deb [arch=amd64] https://download.docker.com/linux/ubuntu {{ ansible_distribution_release }} stable"
+        state: present
+
+    - name: install docker 
+      apt:
+        name: [docker-ce,docker-ce-cli,containerd.io,docker-compose-plugin]
+        state: latest
+
+    - name: en docker server 
+      service:
+        name: docker
+        enabled: yes
+        state: started
+
+    - name: set registry miror
+      copy:
+        dest: /etc/docker/daemon.json
+        content: | 
+          {
+            "registry-mirrors": ["https://mirror.gcr.io"]
+          }
+      notify: restart docker
+
+    - name: inst  prometheus
+      apt:
+        name: prometheus-node-exporter
+        state: present
+
+
+  handlers:
+  - name: restart docker
+    service: 
+      name: docker
+      state: restarted
+      
